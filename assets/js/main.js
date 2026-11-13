@@ -228,8 +228,10 @@
   const applyState = (theme) => {
     const shown = CURRENT_ICON[theme];
     ALL_ICONS.forEach((icon) => setHidden(icon, icon !== shown));
-    toggle.setAttribute("aria-label", LABEL[theme]);
-    toggle.setAttribute("aria-pressed", String(theme !== "dark"));
+    // A switch: on = rose, off = dark. The label names the setting; the
+    // state is aria-checked (the knob's position follows data-theme in CSS).
+    toggle.setAttribute("aria-checked", String(theme === "rose"));
+    toggle.title = LABEL[theme];
   };
 
   const currentTheme = () => {
@@ -715,8 +717,9 @@
       document.documentElement.setAttribute("data-debris", "off");
     }
     if (!toggleButton) return;
-    toggleButton.setAttribute("aria-pressed", String(!debrisEnabled));
-    toggleButton.setAttribute("aria-label", debrisEnabled ? "Turn off click explosions" : "Turn on click explosions");
+    // A switch: on = explosions enabled (knob position follows data-debris in CSS).
+    toggleButton.setAttribute("aria-checked", String(debrisEnabled));
+    toggleButton.title = debrisEnabled ? "Click explosions: on" : "Click explosions: off";
   };
   applyToggleState();
 

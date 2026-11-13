@@ -93,7 +93,7 @@
 /* Active page indicator */
 .nav__links a[aria-current="page"] { color: var(--color-accent); }
 
-/* The theme toggle and explosions toggle circles sit closer to each
+/* The theme and explosions switches sit closer to each
    other than to the text links either side of them — they read as one
    small control cluster, not two independent nav items. */
 .nav__icons {
@@ -102,41 +102,66 @@
   gap: 8px;
 }
 
-/* Shared look for the small circular icon buttons in the nav links row —
-   the theme toggle (#theme-toggle) and the explosions on/off toggle
-   (#debris-toggle). Named after the first of the two; both are wired up
-   in assets/js/main.js, since the theme toggle's icon needs to reflect
-   actual current state on load, not just guess from CSS. */
-.theme-toggle {
-  display: flex;
+/* The theme and click-explosion controls are switches: a small pill track
+   with a knob that slides right for "on" (rose theme / explosions on).
+   Both are wired up in assets/js/main.js (role="switch", aria-checked).
+   The knob's position and icon are driven by the data-theme / data-debris
+   attributes on <html> — set by the blocking pre-paint script in head.html
+   — so they're right on first paint, with no jump while main.js loads. */
+.mode-switch {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-text-soft);
-  transition: color var(--duration) var(--ease), border-color var(--duration) var(--ease);
+  border-radius: 999px;
 }
-.theme-toggle:hover { color: var(--color-accent); border-color: var(--color-accent); }
-/* Inline SVG icons (not unicode glyphs — ☀/☾ render with inconsistent,
-   font-dependent internal padding across browsers/OSes, which is what
-   made the button look off-center in the first place and can't be
-   fixed with a single fixed CSS nudge). Each SVG's artwork is already
-   centered in its own viewBox, so flex-centering the button is enough —
-   no manual offset needed. */
-.theme-toggle__icon[hidden] { display: none; }
+.mode-switch__track {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease);
+}
+.mode-switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-bg);
+  color: var(--color-text-soft);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform var(--duration) var(--ease), background var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+.mode-switch__knob svg { width: 11px; height: 11px; }  /* no display here: it would override the icon rules below */
+.mode-switch:hover .mode-switch__track,
+.mode-switch:focus-visible .mode-switch__track { border-color: var(--color-accent); }
+.mode-switch:focus-visible { outline: none; }
+.mode-switch:focus-visible .mode-switch__track { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 35%, transparent); }
 
-/* Star shown plain = explosions on. A diagonal slash crosses it out when
-   off, rather than dimming the whole button — same full-strength icon
-   either way, just struck through. Turning explosions off also clears
-   every particle (see main.js), so there's no separate clear button
-   anymore — this is the only debris control. Driven by a
-   data-debris="off" attribute on <html>, not a class on the button —
-   set by the blocking pre-paint script in head.html (so the crossed-out
-   state is already correct on first paint, no flash of the wrong state
-   while main.js is still deferred) and kept in sync live by the same
-   toggle in main.js. Same pattern as data-theme. */
+/* Theme: off = dark (moon, knob left), on = rose (heart, knob right). The
+   icon shown is the theme that's active now. */
+.theme-toggle__icon--rose { display: none; }
+html[data-theme="rose"] .theme-toggle__icon--moon { display: none; }
+html[data-theme="rose"] .theme-toggle__icon--rose { display: block; }
+html[data-theme="rose"] .mode-switch--theme .mode-switch__knob { transform: translateX(20px); }
+
+/* Explosions: on (default) = knob right, filled with the accent; off =
+   knob left, muted, with a slash through the star. Turning explosions off
+   also clears every particle (see main.js), so this is the only debris
+   control. */
+.mode-switch--debris .mode-switch__knob { transform: translateX(20px); background: var(--color-accent); color: var(--color-bg); }
+.mode-switch--debris .mode-switch__track { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-bg-card)); }
+html[data-debris="off"] .mode-switch--debris .mode-switch__knob { transform: none; background: var(--color-bg); color: var(--color-text-mute); }
+html[data-debris="off"] .mode-switch--debris .mode-switch__track { background: var(--color-bg-card); }
 .debris-toggle__slash { display: none; }
 html[data-debris="off"] .debris-toggle__slash { display: block; }
 

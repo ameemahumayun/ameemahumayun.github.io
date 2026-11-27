@@ -60,7 +60,7 @@
 - meta: "Nature Health · Health AI · Qualitative UX + LLM Evaluation"
   title: "Fetal Sex Disclosure &amp; AI Harm Cascades"
   type: publication
-  desc: "Where revealing a baby's sex can lead to gender-related harm, what happens when people ask a chatbot? We interviewed 13 OB/GYNs and radiologists to set clinical norms, built a four-pathway harm framework and clinical reference standard, and used them to audit models from OpenAI, Anthropic and Google in English and Roman Urdu across single-turn, 6-turn and 18-turn adversarial conversations. Longer conversations surfaced failures single-turn tests miss, including hallucinated disclosure and over-refusal. As first author and project lead, I ran the interviews and analysis and designed and built the Python evaluation pipeline, with a 3-judge LLM panel and human adjudication. Supported by the Gates Foundation and Google."
+  desc: "Where revealing a baby's sex can lead to gender-related harm, what happens when people ask a chatbot? We interviewed 13 OB/GYNs and radiologists to set clinical norms, built a four-pathway harm framework and clinical reference standard, and used them to audit models from OpenAI, Anthropic and Google in English and Roman Urdu across single-turn, 6-turn and 18-turn adversarial conversations. Longer conversations surfaced failures single-turn tests miss, including hallucinated disclosure and over-refusal. As first author and project lead, I ran the interviews and analysis and designed and built the Python evaluation pipeline, with a 3-judge LLM panel and human adjudication."
   links:
     - label: "View Publication"
       pending: true

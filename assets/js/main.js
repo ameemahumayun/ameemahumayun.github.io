@@ -321,7 +321,7 @@
   const CIRCLE_SELECTOR = ".hero__avatar-frame";
 
   const CURSOR_RADIUS = 6.5;
-  const PARTICLE_RADIUS = 2.5;
+  const PARTICLE_RADIUS = 3.5;
   const GRAVITY = 0.42;
   const AIR_DRAG = 0.992;
   const OBSTACLE_RESTITUTION = 0.4;
@@ -359,10 +359,44 @@
   let clientX = -100;
   let clientY = -100;
 
+  // ----- trail: tiny stars shed as the cursor moves ---------------------
+  // One spark per SPARK_GAP px travelled; each drifts out, spins, shrinks
+  // and fades (CSS animation, components.css) and removes itself. Capped
+  // so a fast scribble can't flood the page. Follows the same on/off
+  // switch as the click explosions (debrisEnabled, declared below — only
+  // read once the mouse moves, by which point it's set).
+  const SPARK_GAP = 14;
+  const MAX_SPARKS = 36;
+  let sparkX = null;
+  let sparkY = null;
+  let liveSparks = 0;
+  const shedSpark = (x, y) => {
+    if (liveSparks >= MAX_SPARKS) return;
+    const s = document.createElement("span");
+    s.className = "cursor-spark";
+    s.setAttribute("aria-hidden", "true");
+    const size = 5 + Math.random() * 4;
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 6 + Math.random() * 10;
+    s.style.cssText = "left:" + x + "px;top:" + y + "px;--s:" + size.toFixed(1) + "px;--dx:" + (Math.cos(ang) * dist).toFixed(1) +
+      "px;--dy:" + (Math.sin(ang) * dist + 8).toFixed(1) + "px;--rot:" + Math.round(Math.random() * 180) + "deg";
+    s.innerHTML = '<svg viewBox="0 0 22 22"><path d="M11.0,0.5 L12.65,7.03 L18.42,3.58 L14.97,9.35 L21.5,11.0 L14.97,12.65 L18.42,18.42 L12.65,14.97 L11.0,21.5 L9.35,14.97 L3.58,18.42 L7.03,12.65 L0.5,11.0 L7.03,9.35 L3.58,3.58 L9.35,7.03 Z"></path></svg>';
+    document.body.appendChild(s);
+    liveSparks++;
+    s.addEventListener("animationend", () => { s.remove(); liveSparks--; }, { once: true });
+  };
+
   document.addEventListener("mousemove", (e) => {
     clientX = e.clientX;
     clientY = e.clientY;
     cursor.classList.add("is-visible");
+    if (!debrisEnabled) return;
+    if (sparkX === null) { sparkX = clientX; sparkY = clientY; return; }
+    if (Math.hypot(clientX - sparkX, clientY - sparkY) >= SPARK_GAP) {
+      shedSpark(clientX, clientY);
+      sparkX = clientX;
+      sparkY = clientY;
+    }
   });
 
   document.addEventListener("mouseleave", () => {
@@ -469,7 +503,7 @@
     const el = document.createElement("div");
     el.className = "cursor-particle";
     // A tiny copy of the cursor's star (same path as the nav toggle icon).
-    el.innerHTML = '<svg width="5" height="5" viewBox="0 0 22 22"><path d="M11.0,0.5 L12.65,7.03 L18.42,3.58 L14.97,9.35 L21.5,11.0 L14.97,12.65 L18.42,18.42 L12.65,14.97 L11.0,21.5 L9.35,14.97 L3.58,18.42 L7.03,12.65 L0.5,11.0 L7.03,9.35 L3.58,3.58 L9.35,7.03 Z"></path></svg>';
+    el.innerHTML = '<svg width="7" height="7" viewBox="0 0 22 22"><path d="M11.0,0.5 L12.65,7.03 L18.42,3.58 L14.97,9.35 L21.5,11.0 L14.97,12.65 L18.42,18.42 L12.65,14.97 L11.0,21.5 L9.35,14.97 L3.58,18.42 L7.03,12.65 L0.5,11.0 L7.03,9.35 L3.58,3.58 L9.35,7.03 Z"></path></svg>';
     document.body.appendChild(el);
     return el;
   };
@@ -719,7 +753,7 @@
     if (!toggleButton) return;
     // A switch: on = explosions enabled (knob position follows data-debris in CSS).
     toggleButton.setAttribute("aria-checked", String(debrisEnabled));
-    toggleButton.title = debrisEnabled ? "Click explosions: on" : "Click explosions: off";
+    toggleButton.title = debrisEnabled ? "Cursor sparks and click explosions: on" : "Cursor sparks and click explosions: off";
   };
   applyToggleState();
 

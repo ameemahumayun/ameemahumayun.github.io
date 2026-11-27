@@ -821,12 +821,31 @@ details[open] .accordion__icon::after { opacity: 0; }                          /
   position: absolute;
   top: 0;
   left: 0;
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   pointer-events: none;
   z-index: var(--z-cursor);
   will-change: transform;
 }
 .cursor-particle svg path {
   fill: var(--color-cursor);  /* no outline, same as the cursor star */
+}
+
+/* Cursor trail: one tiny star shed per few pixels of movement (main.js).
+   Starts on the pointer, drifts by its own --dx/--dy, spins and shrinks
+   as it fades, then removes itself. Sits just under the cursor. */
+.cursor-spark {
+  position: fixed;
+  width: var(--s, 4px);
+  height: var(--s, 4px);
+  margin: calc(var(--s, 4px) / -2) 0 0 calc(var(--s, 4px) / -2);
+  pointer-events: none;
+  z-index: calc(var(--z-cursor) - 1);
+  animation: cursor-spark 750ms ease-out forwards;
+}
+.cursor-spark svg { display: block; width: 100%; height: 100%; }
+.cursor-spark svg path { fill: var(--color-cursor); }
+@keyframes cursor-spark {
+  from { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+  to { transform: translate(var(--dx, 0), var(--dy, 8px)) rotate(var(--rot, 90deg)) scale(0.3); opacity: 0; }
 }

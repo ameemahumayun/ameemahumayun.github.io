@@ -78,7 +78,7 @@
 - meta: "Health AI Evaluation · Teaching Tool · Interactive Web App"
   title: "DDH Evaluation Clinic"
   type: design
-  desc: "An interactive classroom tool for the Evaluation Clinic session, co-led with Ayesha Mirza (Awaaz-e-Sehat Researchers). Students plan how to evaluate a health AI tool through five exercises that build on each other: FITT individuals, tasks and technology; ISO 9241-11 definitions in context; dragging each relationship onto Reinmund's care-pathway stages and challenges; choosing tests and go/no-go gates; and drafting an evidence statement. Answers save on the device as they're typed and export as a PDF or spreadsheet."
+  desc: "An interactive classroom tool for the Evaluation Clinic session. Students plan how to evaluate a health AI tool through five exercises that build on each other: FITT individuals, tasks and technology; ISO 9241-11 definitions in context; dragging each relationship onto Reinmund's care-pathway stages and challenges; choosing tests and go/no-go gates; and drafting an evidence statement. Answers save on the device as they're typed and export as a PDF or spreadsheet."
   links:
     - label: "Open the Clinic"
       url: "/DDH/"

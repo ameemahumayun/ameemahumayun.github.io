@@ -1,8 +1,8 @@
 /* ==========================================================================
    EVALUATION CLINIC — content
    Everything the activities say (purposes, steps, frameworks, the TB-Screen
-   worked example) lives here, transcribed from the Evaluation Clinic slides
-   (Ayesha Mirza & Ameemah Humayun). app.js only renders and stores answers.
+   worked example) lives here, transcribed from the Evaluation Clinic slides.
+   app.js only renders and stores answers.
    ========================================================================== */
 window.CLINIC = (function () {
   "use strict";

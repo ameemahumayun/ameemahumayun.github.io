@@ -310,7 +310,7 @@
 /* Built on native <details>/<summary> — no JS needed. */
 /* Sits a little below the page head, opened by a hairline that matches
    the dividers between rows. */
-.accordion { margin-top: var(--space-1); border-top: var(--hairline); }
+.accordion { margin-top: var(--space-4); border-top: var(--hairline); }
 .accordion__item { border-bottom: var(--hairline); }
 .accordion__head {
   list-style: none;

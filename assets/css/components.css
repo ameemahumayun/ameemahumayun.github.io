@@ -844,6 +844,29 @@ details[open] .accordion__icon::after { opacity: 0; }                          /
 }
 .cursor-spark svg { display: block; width: 100%; height: 100%; }
 .cursor-spark svg path { fill: var(--color-cursor); }
+/* Every 25 pieces of click debris in a visit (main.js): a small highlighted
+   note slides up at the bottom centre, holds, then fades. */
+.debris-milestone {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4);
+  z-index: calc(var(--z-cursor) - 2);
+  padding: 0.35em 0.8em;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  font-style: italic;
+  letter-spacing: var(--tracking-tight);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+.debris-milestone.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
 @keyframes cursor-spark {
   from { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
   to { transform: translate(var(--dx, 0), var(--dy, 8px)) rotate(var(--rot, 90deg)) scale(0.3); opacity: 0; }

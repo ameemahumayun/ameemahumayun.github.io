@@ -524,10 +524,45 @@
     return el;
   };
 
+  // ----- milestone note: every 25 pieces of debris in a visit -----------
+  // Each click throws 8 pieces, so the tally skips past round numbers;
+  // the note fires on the click that crosses 25, 50, 75... and shows that
+  // round number. Counted per visit (sessionStorage) so the tally carries
+  // across pages. A small note slides up at the bottom of the screen,
+  // then fades; a newer milestone replaces an older one.
+  const MILESTONE_EVERY = 25;
+  let debrisCount = 0;
+  try { debrisCount = parseInt(sessionStorage.getItem("debrisCount"), 10) || 0; } catch (e) {}
+  let milestoneEl = null;
+  let milestoneTimer;
+  const showMilestone = (n) => {
+    if (!milestoneEl) {
+      milestoneEl = document.createElement("div");
+      milestoneEl.className = "debris-milestone";
+      milestoneEl.setAttribute("role", "status");
+      milestoneEl.setAttribute("aria-live", "polite");
+      document.body.appendChild(milestoneEl);
+    }
+    milestoneEl.textContent = "\u2726 " + n + " debris";
+    milestoneEl.classList.remove("is-shown");
+    void milestoneEl.offsetWidth;  // restart the slide-in
+    milestoneEl.classList.add("is-shown");
+    clearTimeout(milestoneTimer);
+    milestoneTimer = window.setTimeout(() => milestoneEl.classList.remove("is-shown"), 2600);
+  };
+  const countDebris = (pieces) => {
+    const before = debrisCount;
+    debrisCount += pieces;
+    try { sessionStorage.setItem("debrisCount", String(debrisCount)); } catch (e) {}
+    const mark = Math.floor(debrisCount / MILESTONE_EVERY);
+    if (mark > Math.floor(before / MILESTONE_EVERY)) showMilestone(mark * MILESTONE_EVERY);
+  };
+
   const spawnDebris = (originClientX, originClientY, fromNav) => {
     const originX = originClientX + window.scrollX;
     const originY = originClientY + window.scrollY;
     const angles = [0, 45, 90, 135, 180, 225, 270, 315];
+    countDebris(angles.length);
 
     angles.forEach((angleDeg) => {
       const rad = (angleDeg * Math.PI) / 180;
@@ -555,14 +590,13 @@
     });
   };
 
-  // On at the start of every visit; switching off lasts for the rest of
-  // that visit (sessionStorage), independent of theme. Declared
+  // Persisted per visitor, independent of theme — defaults on. Declared
   // here (ahead of the save/rehydrate logic below) since turning
   // explosions off should also stop the nav pile from persisting and
   // being restored, not just stop new clicks from spawning debris.
   let debrisEnabled = true;
   try {
-    debrisEnabled = sessionStorage.getItem("debrisEnabled") !== "off";
+    debrisEnabled = localStorage.getItem("debrisEnabled") !== "off";
   } catch (e) {}
 
   // Persist whatever nav-origin debris is currently falling/resting so a
@@ -778,7 +812,7 @@
     toggleButton.addEventListener("click", (e) => {
       debrisEnabled = !debrisEnabled;
       try {
-        sessionStorage.setItem("debrisEnabled", debrisEnabled ? "on" : "off");
+        localStorage.setItem("debrisEnabled", debrisEnabled ? "on" : "off");
       } catch (e2) {}
       if (debrisEnabled) {
         // Flipping it back on should feel the same as any other click

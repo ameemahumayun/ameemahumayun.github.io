@@ -302,6 +302,7 @@
     { selector: ".nav", edge: "bottom" },
     { selector: ".footer", edge: "top" },
     { selector: "#recent-updates", edge: "top" },
+    { selector: ".accordion", edge: "top" },
     { selector: ".accordion__item", edge: "bottom" },
     { selector: ".cv-entry:not(:last-child)", edge: "bottom" },
     { selector: ".cv-skills__row:not(:last-child)", edge: "bottom" },
@@ -458,6 +459,23 @@
           bottom: lineY + scrollY + DIVIDER_BAND / 2,
         });
       });
+    });
+
+    // The homepage's double line through the portrait is a ::before on
+    // .hero__portrait-frame (components.css), so it has no element of its
+    // own to measure: it's centred on the frame and runs the full width of
+    // the hero, which clips it. Catch debris on the band covering both lines.
+    document.querySelectorAll(".hero__portrait-frame").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const hero = el.closest(".hero") || el;
+      const h = hero.getBoundingClientRect();
+      if (r.height === 0 || h.width === 0) return;
+      const cs = getComputedStyle(el);
+      const line = parseFloat(cs.getPropertyValue("--portrait-line")) || 2;
+      const gap = parseFloat(cs.getPropertyValue("--portrait-line-gap")) || 3;
+      const half = (2 * line + gap) / 2;
+      const midY = r.top + r.height / 2 + scrollY;
+      solid.push({ left: h.left + scrollX, right: h.right + scrollX, top: midY - half, bottom: midY + half });
     });
 
     document.querySelectorAll(SOLID_SELECTOR).forEach((el) => {

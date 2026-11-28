@@ -528,14 +528,14 @@
   // Each click throws 8 pieces, so the tally skips past round numbers;
   // the note fires on the click that crosses 25, 50, 75... and shows that
   // round number. Counted per visit (sessionStorage) so the tally carries
-  // across pages. A small note slides up at the bottom of the screen,
-  // then fades; a newer milestone replaces an older one.
+  // across pages. A small note pops up just above the click that crossed
+  // the mark, holds a few seconds, then fades; a newer one replaces it.
   const MILESTONE_EVERY = 25;
   let debrisCount = 0;
   try { debrisCount = parseInt(sessionStorage.getItem("debrisCount"), 10) || 0; } catch (e) {}
   let milestoneEl = null;
   let milestoneTimer;
-  const showMilestone = (n) => {
+  const showMilestone = (n, x, y) => {
     if (!milestoneEl) {
       milestoneEl = document.createElement("div");
       milestoneEl.className = "debris-milestone";
@@ -544,25 +544,29 @@
       document.body.appendChild(milestoneEl);
     }
     milestoneEl.textContent = "\u2726 " + n + " debris";
+    // Centred just above the click, kept on screen near the edges.
+    const margin = 70;
+    milestoneEl.style.left = Math.min(Math.max(x, margin), window.innerWidth - margin) + "px";
+    milestoneEl.style.top = Math.max(y - 34, 24) + "px";
     milestoneEl.classList.remove("is-shown");
     void milestoneEl.offsetWidth;  // restart the slide-in
     milestoneEl.classList.add("is-shown");
     clearTimeout(milestoneTimer);
-    milestoneTimer = window.setTimeout(() => milestoneEl.classList.remove("is-shown"), 2600);
+    milestoneTimer = window.setTimeout(() => milestoneEl.classList.remove("is-shown"), 3800);
   };
-  const countDebris = (pieces) => {
+  const countDebris = (pieces, x, y) => {
     const before = debrisCount;
     debrisCount += pieces;
     try { sessionStorage.setItem("debrisCount", String(debrisCount)); } catch (e) {}
     const mark = Math.floor(debrisCount / MILESTONE_EVERY);
-    if (mark > Math.floor(before / MILESTONE_EVERY)) showMilestone(mark * MILESTONE_EVERY);
+    if (mark > Math.floor(before / MILESTONE_EVERY)) showMilestone(mark * MILESTONE_EVERY, x, y);
   };
 
   const spawnDebris = (originClientX, originClientY, fromNav) => {
     const originX = originClientX + window.scrollX;
     const originY = originClientY + window.scrollY;
     const angles = [0, 45, 90, 135, 180, 225, 270, 315];
-    countDebris(angles.length);
+    countDebris(angles.length, originClientX, originClientY);
 
     angles.forEach((angleDeg) => {
       const rad = (angleDeg * Math.PI) / 180;
@@ -804,7 +808,7 @@
     if (!toggleButton) return;
     // A switch: on = explosions enabled (knob position follows data-debris in CSS).
     toggleButton.setAttribute("aria-checked", String(debrisEnabled));
-    toggleButton.title = debrisEnabled ? "Click explosions: on" : "Click explosions: off";
+    toggleButton.title = "explosive stuff";
   };
   applyToggleState();
 

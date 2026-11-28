@@ -312,8 +312,10 @@
   // cropped to (see .hero__avatar--round in components.css, which pans
   // the photo within the frame) — collide against .hero__avatar-frame,
   // the actual clipped circle on screen, and skip the img entirely.
-  const SOLID_SELECTOR = "img:not(.hero__avatar--round), .text-highlight";
-  const CONTAINER_SELECTOR = ".work-card, .contact-form__field input, .contact-form__field textarea, .contact-form__submit";
+  // The homepage portrait is outlined, so it's a container: debris burst
+  // inside the photo stays inside its box, debris from outside lands on it.
+  const SOLID_SELECTOR = "img:not(.hero__avatar--round):not(.hero__portrait), .text-highlight";
+  const CONTAINER_SELECTOR = ".hero__portrait, .work-card, .contact-form__field input, .contact-form__field textarea, .contact-form__submit";
   // Every other obstacle here is a rectangle, resolved as an axis-aligned
   // box — fine for a square-ish card or input, but a bounding box drawn
   // around a circle still has 4 corners poking out past its round edge,
@@ -464,7 +466,9 @@
     // The homepage's double line through the portrait is a ::before on
     // .hero__portrait-frame (components.css), so it has no element of its
     // own to measure: it's centred on the frame and runs the full width of
-    // the hero, which clips it. Catch debris on the band covering both lines.
+    // the hero, which clips it. Catch debris on the band covering both
+    // lines, either side of the photo (which runs over the lines, so inside
+    // the photo there's no line to land on).
     document.querySelectorAll(".hero__portrait-frame").forEach((el) => {
       const r = el.getBoundingClientRect();
       const hero = el.closest(".hero") || el;
@@ -475,7 +479,9 @@
       const gap = parseFloat(cs.getPropertyValue("--portrait-line-gap")) || 3;
       const half = (2 * line + gap) / 2;
       const midY = r.top + r.height / 2 + scrollY;
-      solid.push({ left: h.left + scrollX, right: h.right + scrollX, top: midY - half, bottom: midY + half });
+      const band = { top: midY - half, bottom: midY + half };
+      solid.push({ left: h.left + scrollX, right: r.left + scrollX, ...band });
+      solid.push({ left: r.right + scrollX, right: h.right + scrollX, ...band });
     });
 
     document.querySelectorAll(SOLID_SELECTOR).forEach((el) => {
@@ -507,6 +513,26 @@
   };
   refreshObstacles();
   window.addEventListener("load", refreshObstacles);
+
+  // Anything that moves the page's layout (a CV section opening or
+  // closing, late-loading images or fonts) shifts the surfaces debris can
+  // rest on. Re-measure them and wake every resting piece (except those
+  // riding the sticky nav) so it falls onto whatever is under it now,
+  // instead of hovering on a line that's no longer there.
+  let relayoutQueued = false;
+  const relayout = () => {
+    if (relayoutQueued) return;
+    relayoutQueued = true;
+    requestAnimationFrame(() => {
+      relayoutQueued = false;
+      refreshObstacles();
+      particles.forEach((p) => {
+        if (p.settled && !p.stuckToNav) p.settled = false;
+      });
+    });
+  };
+  document.addEventListener("toggle", relayout, true);  // <details> open/close
+  if ("ResizeObserver" in window) new ResizeObserver(relayout).observe(document.body);
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);

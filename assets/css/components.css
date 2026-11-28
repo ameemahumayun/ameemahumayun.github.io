@@ -325,7 +325,7 @@
 /* Same treatment as the homepage's "Recent Updates" heading: bold italic
    on the accent highlight (the .text-highlight span inside). */
 .accordion__title {
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
   color: var(--color-text-strong);
   font-weight: var(--weight-bold);
   font-style: italic;

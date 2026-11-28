@@ -845,13 +845,13 @@ details[open] .accordion__icon::after { opacity: 0; }                          /
 .cursor-spark svg { display: block; width: 100%; height: 100%; }
 .cursor-spark svg path { fill: var(--color-cursor); }
 /* Every 25 pieces of click debris in a visit (main.js): a highlighted
-   note pops up just above the click (left/top set inline), holds for a
-   few seconds, then slowly fades. */
+   note pops up just above the click (left/top set inline), then fades.
+   Slightly see-through, so it sits on the page like the highlights do. */
 .debris-milestone {
   position: fixed;
   z-index: calc(var(--z-cursor) - 2);
   padding: 0.4em 0.9em;
-  background: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 78%, transparent);
   color: var(--color-bg);
   font-size: var(--text-base);
   white-space: nowrap;
@@ -861,12 +861,11 @@ details[open] .accordion__icon::after { opacity: 0; }                          /
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, -100%) translateY(8px);
-  transition: opacity 900ms ease, transform 900ms ease;
+  transition: opacity 300ms ease, transform 300ms ease;
 }
 .debris-milestone.is-shown {
   opacity: 1;
   transform: translate(-50%, -100%);
-  transition-duration: 250ms;
 }
 @keyframes cursor-spark {
   from { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }

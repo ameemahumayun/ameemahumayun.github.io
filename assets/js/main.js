@@ -329,6 +329,13 @@
   const AIR_DRAG = 0.992;
   const OBSTACLE_RESTITUTION = 0.55;
   const SETTLE_SPEED = 0.05;
+  // Debris landing on debris that's already at rest: below this speed it
+  // comes to rest on top (so piles can build); above PILE_KNOCK_SPEED it
+  // knocks the resting piece loose instead.
+  const PILE_SETTLE_SPEED = 1.2;
+  const PILE_KNOCK_SPEED = 4;
+  const MAX_SPEED = 14;
+  const BOX_DRAG = 0.94;
   // Nothing was there to catch it — let it fall out of view rather than
   // stopping on an invisible floor, and stop simulating it once it's well
   // past the page's own content.
@@ -408,6 +415,13 @@
   // Document-space (not viewport) so particles and the obstacles they can
   // land on keep their relative position as the page scrolls.
 
+  // Debris is position:absolute on <body>, whose box starts after the
+  // left scrollbar gutter (html { scrollbar-gutter: stable both-edges }),
+  // while the physics works in viewport + scroll coordinates. Subtract
+  // that gutter when drawing, or every piece shows ~10px right of where
+  // it actually is (visibly hanging past right-hand edges).
+  let drawOffsetX = 0;
+  let drawOffsetY = 0;
   let solidRects = [];
   let containerRects = [];
   let circleRects = [];
@@ -428,6 +442,9 @@
   const refreshObstacles = () => {
     const scrollX = window.scrollX;
     const scrollY = window.scrollY;
+    const docRect = document.documentElement.getBoundingClientRect();
+    drawOffsetX = docRect.left + scrollX;
+    drawOffsetY = docRect.top + scrollY;
     const solid = [];
     const containers = [];
     const circles = [];
@@ -494,7 +511,7 @@
     document.querySelectorAll(CONTAINER_SELECTOR).forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
-      containers.push({ left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY });
+      containers.push({ el, left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY });
     });
 
     document.querySelectorAll(CIRCLE_SELECTOR).forEach((el) => {
@@ -561,7 +578,8 @@
   try { debrisCount = parseInt(sessionStorage.getItem("debrisCount"), 10) || 0; } catch (e) {}
   let milestoneEl = null;
   let milestoneTimer;
-  const showMilestone = (n, x, y) => {
+  const showMilestone = (n, x, y) => showNote("\u2726 " + n + " debris", x, y);
+  const showNote = (text, x, y) => {
     if (!milestoneEl) {
       milestoneEl = document.createElement("div");
       milestoneEl.className = "debris-milestone";
@@ -569,7 +587,7 @@
       milestoneEl.setAttribute("aria-live", "polite");
       document.body.appendChild(milestoneEl);
     }
-    milestoneEl.textContent = "\u2726 " + n + " debris";
+    milestoneEl.textContent = text;
     // Centred just above the click, kept on screen near the edges.
     const margin = 70;
     milestoneEl.style.left = Math.min(Math.max(x, margin), window.innerWidth - margin) + "px";
@@ -578,7 +596,7 @@
     void milestoneEl.offsetWidth;  // restart the slide-in
     milestoneEl.classList.add("is-shown");
     clearTimeout(milestoneTimer);
-    milestoneTimer = window.setTimeout(() => milestoneEl.classList.remove("is-shown"), 3800);
+    milestoneTimer = window.setTimeout(() => milestoneEl.classList.remove("is-shown"), 2600);
   };
   const countDebris = (pieces, x, y) => {
     const before = debrisCount;
@@ -593,6 +611,12 @@
     const originY = originClientY + window.scrollY;
     const angles = [0, 45, 90, 135, 180, 225, 270, 315];
     countDebris(angles.length, originClientX, originClientY);
+    // Burst inside a container (the portrait, a card, a form field)? Then
+    // every piece belongs to it and is kept inside its outline for good —
+    // without this, pieces shoved by a growing pile could get pushed past
+    // the edge and fall out.
+    const box = containerRects.find((r) => originX > r.left && originX < r.right && originY > r.top && originY < r.bottom);
+    const boxEl = box ? box.el : null;
 
     angles.forEach((angleDeg) => {
       const rad = (angleDeg * Math.PI) / 180;
@@ -616,6 +640,7 @@
         // across a navigation. Everything else is just local scatter for
         // the page it happened on and is meant to vanish with it.
         fromNav: !!fromNav,
+        boxEl,
       });
     });
   };
@@ -726,9 +751,14 @@
   // box's own edges do from the outside (handled by just falling back to
   // resolveObstacle when the particle isn't inside).
   const resolveContainer = (p, rect) => {
+    if (p.boxEl === rect.el) return keepInside(p, rect);
     const inside = p.x > rect.left && p.x < rect.right && p.y > rect.top && p.y < rect.bottom;
     if (!inside) return resolveObstacle(p, rect);
-
+    return keepInside(p, rect);
+  };
+  // Bounce a particle off a box's 4 inner walls (used for pieces that
+  // belong to that box, whichever side of its edge they've been pushed to).
+  const keepInside = (p, rect) => {
     let restingOnFloor = false;
 
     if (p.x - rect.left < PARTICLE_RADIUS) {
@@ -792,6 +822,37 @@
       b.x += nx * overlap * 0.5;
       b.y += ny * overlap * 0.5;
       return;
+    }
+
+    // One moving piece against one at rest: let piles build. A gentle
+    // landing on top of a resting piece (from above, not the side) comes
+    // to rest there instead of waking the pile, so debris stacks up
+    // rather than squashing flat. A hard hit still knocks the pile loose.
+    if (aMovable !== bMovable) {
+      const m = aMovable ? a : b;
+      const s = aMovable ? b : a;
+      const ux = (m.x - s.x) / (dist > 0.001 ? dist : 1);
+      const uy = (m.y - s.y) / (dist > 0.001 ? dist : 1);
+      const into = m.vx * ux + m.vy * uy;  // < 0: moving into the resting piece
+      // Inside a box (the portrait, a card) the pile is never knocked
+      // loose by other debris, only by the cursor, so it can fill up.
+      const sameBox = m.boxEl && m.boxEl === s.boxEl;
+      if (sameBox || into > -PILE_KNOCK_SPEED) {
+        if (into < 0) {
+          m.vx -= (1 + OBSTACLE_RESTITUTION) * into * ux;
+          m.vy -= (1 + OBSTACLE_RESTITUTION) * into * uy;
+          m.vx *= 0.85;
+          m.vy *= 0.85;
+        }
+        if (uy < -0.6 && Math.hypot(m.vx, m.vy) < PILE_SETTLE_SPEED) {
+          m.vx = 0;
+          m.vy = 0;
+          m.angularVel = 0;
+          m.settled = true;
+          m.fromNav = false;
+        }
+        return;
+      }
     }
 
     const velAlongNormal = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
@@ -890,6 +951,30 @@
     }
     explodeAt(e);
   });
+
+  // ----- filling the portrait up ----------------------------------------
+  // Debris burst inside the photo stays there (boxEl), so it can be
+  // filled. Once the settled pile reaches the top of the frame, say so —
+  // once per page view.
+  let portraitFullShown = false;
+  const checkPortraitFull = () => {
+    if (portraitFullShown) return;
+    const rect = containerRects.find((r) => r.el.classList.contains("hero__portrait"));
+    if (!rect) return;
+    const capacity = Math.floor((rect.right - rect.left) / (2 * PARTICLE_RADIUS)) * Math.floor((rect.bottom - rect.top) / (2 * PARTICLE_RADIUS));
+    let count = 0;
+    let topResting = false;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      if (p.boxEl !== rect.el) continue;
+      count++;
+      if (p.settled && p.y < rect.top + 3 * PARTICLE_RADIUS) topResting = true;
+    }
+    if (topResting && count >= capacity * 0.6) {
+      portraitFullShown = true;
+      showNote("\u2726 okay, you've buried me in stars \u2726", (rect.left + rect.right) / 2 - window.scrollX, rect.top - window.scrollY + 6);
+    }
+  };
 
   const tick = () => {
     cursor.style.transform = "translate3d(" + (clientX - 6.5) + "px, " + (clientY - 6.5) + "px, 0)";
@@ -1006,10 +1091,31 @@
           resolveParticleCollision(particles[i], particles[j]);
         }
       }
+      // Being shoved by neighbours (or the cursor) must never carry a
+      // boxed piece out through its box's outline. Speeds are capped (a
+      // big squashed pile can otherwise build up runaway velocities), and
+      // boxed pieces get a little extra drag so a filling box calms down
+      // and stacks instead of churning.
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const speed = Math.hypot(p.vx, p.vy);
+        if (speed > MAX_SPEED) {
+          p.vx *= MAX_SPEED / speed;
+          p.vy *= MAX_SPEED / speed;
+        }
+        if (!p.boxEl) continue;
+        if (!p.settled) {
+          p.vx *= BOX_DRAG;
+          p.vy *= BOX_DRAG;
+        }
+        const rect = containerRects.find((r) => r.el === p.boxEl);
+        if (rect) keepInside(p, rect);
+      }
+      checkPortraitFull();
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        p.el.style.transform = "translate3d(" + (p.x - PARTICLE_RADIUS) + "px, " + (p.y - PARTICLE_RADIUS) + "px, 0) rotate(" + p.angle + "deg)";
+        p.el.style.transform = "translate3d(" + (p.x - PARTICLE_RADIUS - drawOffsetX) + "px, " + (p.y - PARTICLE_RADIUS - drawOffsetY) + "px, 0) rotate(" + p.angle + "deg)";
       }
     }
 

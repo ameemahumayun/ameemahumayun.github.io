@@ -308,10 +308,9 @@
 
 /* 23. ACCORDION (collapsible CV sections) --------------------------------- */
 /* Built on native <details>/<summary> — no JS needed. */
-/* Sits close under the page head: no extra top margin, and the first
-   row's own top padding trimmed. */
-.accordion { margin-top: 0; }
-.accordion__item:first-child > .accordion__head { padding-top: var(--space-2); }
+/* Sits a little below the page head, opened by a hairline that matches
+   the dividers between rows. */
+.accordion { margin-top: var(--space-1); border-top: var(--hairline); }
 .accordion__item { border-bottom: var(--hairline); }
 .accordion__head {
   list-style: none;

@@ -325,7 +325,7 @@
   const PARTICLE_RADIUS = 4.5;
   const GRAVITY = 0.42;
   const AIR_DRAG = 0.992;
-  const OBSTACLE_RESTITUTION = 0.4;
+  const OBSTACLE_RESTITUTION = 0.55;
   const SETTLE_SPEED = 0.05;
   // Nothing was there to catch it — let it fall out of view rather than
   // stopping on an invisible floor, and stop simulating it once it's well

@@ -27,7 +27,10 @@
         if (theme !== "dark") document.documentElement.setAttribute("data-theme", theme);
       } catch (e) {}
       try {
-        if (localStorage.getItem("debrisEnabled") === "off") document.documentElement.setAttribute("data-debris", "off");
+        // Explosions start on with every new visit; switching them off
+        // lasts for the rest of that visit only (sessionStorage).
+        localStorage.removeItem("debrisEnabled");  // older builds kept "off" forever
+        if (sessionStorage.getItem("debrisEnabled") === "off") document.documentElement.setAttribute("data-debris", "off");
       } catch (e) {}
     })();
   </script>

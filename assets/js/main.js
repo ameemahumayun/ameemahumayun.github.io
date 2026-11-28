@@ -555,13 +555,14 @@
     });
   };
 
-  // Persisted per visitor, independent of theme — defaults on. Declared
+  // On at the start of every visit; switching off lasts for the rest of
+  // that visit (sessionStorage), independent of theme. Declared
   // here (ahead of the save/rehydrate logic below) since turning
   // explosions off should also stop the nav pile from persisting and
   // being restored, not just stop new clicks from spawning debris.
   let debrisEnabled = true;
   try {
-    debrisEnabled = localStorage.getItem("debrisEnabled") !== "off";
+    debrisEnabled = sessionStorage.getItem("debrisEnabled") !== "off";
   } catch (e) {}
 
   // Persist whatever nav-origin debris is currently falling/resting so a
@@ -777,7 +778,7 @@
     toggleButton.addEventListener("click", (e) => {
       debrisEnabled = !debrisEnabled;
       try {
-        localStorage.setItem("debrisEnabled", debrisEnabled ? "on" : "off");
+        sessionStorage.setItem("debrisEnabled", debrisEnabled ? "on" : "off");
       } catch (e2) {}
       if (debrisEnabled) {
         // Flipping it back on should feel the same as any other click

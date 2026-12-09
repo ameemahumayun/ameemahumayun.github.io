@@ -557,6 +557,9 @@
   });
 
   const particles = [];
+  // Shared (read-only, page coordinates) with the homepage runner
+  // (runner.js), so debris can hit her and she can hop over it.
+  window.siteDebris = particles;
 
   const createParticleEl = () => {
     const el = document.createElement("div");

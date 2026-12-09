@@ -11,6 +11,10 @@
    Touch her with the cursor and she's knocked flying, lands in a heap,
    gets up and goes back to where the story was (or, if she was knocked
    onto a different level, picks the story up from that level).
+   Click-explosion debris (main.js shares it as window.siteDebris) can hit
+   her too: from above it squishes her flat, from the side it knocks her
+   back; either way she shakes it off. Resting debris in her path she
+   hops over.
    Skipped for reduced motion.
    ========================================================================== */
 (function () {
@@ -107,6 +111,8 @@
     },
     lie: (p) => ({ legs: [[-1, 0.2], [1, 0]], arms: [[3.5, -11 + Math.sin(p) * 0.5], [3.2, -9.5]], lie: 1, hair: [-1, -16] }),
     getup: (k) => ({ legs: STAND_LEGS, arms: [[2.5, -7], [2.2, -6]], lie: 1 - k, lean: 10 * (1 - k), hair: [-2.5, -12 + 3 * k] }),
+    flat: () => ({ legs: [[-2.6, 0], [2.6, 0]], arms: [[-4.2, -2.5], [4.2, -2.5]], squash: 0.38, hair: [-4.5, -4] }),
+    shake: (p) => ({ legs: STAND_LEGS, arms: [[-3.4, -8.5], [3.4, -8.5]], lean: Math.sin(p) * 13, hair: [-3 + Math.sin(p) * 2.5, -11] }),
     brush: (p) => ({
       legs: STAND_LEGS,
       arms: [[-1.8, -5.5], [Math.sin(p) * 2.2, -6 + Math.cos(p) * 1.6]],
@@ -262,15 +268,62 @@
   let mouseY = -1e4;
   document.addEventListener("mousemove", (e) => { mouseX = e.clientX; mouseY = e.clientY; });
   const HIT_RADIUS = 9;
+  const DEBRIS_R = 4.5;
+  let hop = null;  // { t, T, h } while hopping over debris
+
+  // Debris (main.js's particles, page coordinates) vs the runner.
+  const checkDebris = () => {
+    const list = window.siteDebris;
+    if (!list || !list.length) return;
+    const fr = frame.getBoundingClientRect();
+    const ox = fr.left + window.scrollX;
+    const oy = fr.top + window.scrollY;
+    const moving = state.pose === "run" || state.pose === "walk" || state.pose === "limp";
+    let obstacleTop = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const fx = p.x - ox;
+      const fy = p.y - oy;
+      const speed = Math.hypot(p.vx, p.vy);
+      // A flying piece hits her (not mid-hop, not right after a hit).
+      if (!hit && !hop && !cooldown && !p.settled && speed > 1.5) {
+        const dx = fx - state.x;
+        const dy = fy - (state.y - 8);
+        if (Math.hypot(dx, dy) < DEBRIS_R + 6) {
+          if (p.vy > 0 && fy < state.y - 11) {
+            hit = { phase: "squish", t: 0 };
+            p.vy = -Math.abs(p.vy) * 0.5;
+            p.vx += (Math.random() - 0.5) * 3;
+          } else {
+            startHit(fx, Math.min(1.3, 0.6 + speed / 12));
+            p.vx = -p.vx * 0.5;
+            p.vy = -Math.abs(p.vy) * 0.4 - 1;
+          }
+          return;
+        }
+      }
+      // Resting debris just ahead on her level: remember how high it's piled.
+      if (moving && !hop && (p.settled || speed < 1)) {
+        const ahead = (fx - state.x) * state.face;
+        if (ahead > 2 && ahead < 16 && fy < state.y + 1 && fy > state.y - 30) {
+          obstacleTop = Math.min(obstacleTop, fy - DEBRIS_R);
+        }
+      }
+    }
+    if (obstacleTop < Infinity) {
+      const h = state.y - obstacleTop + 5;
+      hop = { t: 0, T: Math.max(0.35, 2 * Math.sqrt((2 * h) / G)), h };
+    }
+  };
   let hit = null;       // null while the story plays
   let cooldown = 0;
 
-  const startHit = (fr) => {
-    const cx = mouseX - fr.left;
-    const dir = state.x >= cx ? 1 : -1;
+  const startHit = (fromX, strength = 1) => {
+    const dir = state.x >= fromX ? 1 : -1;
+    hop = null;
     hit = {
       phase: "fly", t: 0,
-      vx: dir * (70 + Math.random() * 40), vy: -150 - Math.random() * 60,
+      vx: dir * (70 + Math.random() * 40) * strength, vy: (-150 - Math.random() * 60) * strength,
     };
     state.face = -dir;  // knocked backwards, facing the cursor
     state.pose = "flail";
@@ -306,9 +359,19 @@
     } else if (h.phase === "lie") {
       state.pose = "lie"; state.p = state.clock * 10;
       if (h.t > 0.9) { h.phase = "getup"; h.t = 0; }
+    } else if (h.phase === "squish") {
+      state.pose = "flat";
+      if (h.t > 0.55) { h.phase = "shakeOnly"; h.t = 0; }
+    } else if (h.phase === "shakeOnly") {
+      // Squished in place: shake it off and carry straight on.
+      state.pose = "shake"; state.p = state.clock * 40;
+      if (h.t > 0.7) { hit = null; cooldown = 0.8; return; }
     } else if (h.phase === "getup") {
       state.pose = "getup"; state.p = Math.min(1, h.t / 0.5);
-      if (h.t > 0.5) {
+      if (h.t > 0.5) { h.phase = "shake"; h.t = 0; }
+    } else if (h.phase === "shake") {
+      state.pose = "shake"; state.p = state.clock * 40;
+      if (h.t > 0.6) {
         // Head back to the story: same level -> walk to where it is now;
         // different level -> the checkpoint for the level she's on.
         const target = storyAt(elapsed, { ...state, tr: { ...state.tr } });
@@ -358,10 +421,22 @@
       cooldown = Math.max(0, cooldown - dt);
       if (!cooldown) {
         const fr = frame.getBoundingClientRect();
-        if (Math.hypot(mouseX - fr.left - state.x, mouseY - fr.top - (state.y - 8)) < HIT_RADIUS) startHit(fr);
+        if (Math.hypot(mouseX - fr.left - state.x, mouseY - fr.top - (state.y - 8)) < HIT_RADIUS) startHit(mouseX - fr.left);
       }
     }
-    draw(state);
+    if (!hit || hit.phase === "walk") checkDebris();
+    if (hop) {
+      // Hopping over debris: an arc layered on top of wherever the story
+      // (or the walk back) puts her.
+      hop.t += dt;
+      if (hop.t >= hop.T) hop = null;
+    }
+    if (hop) {
+      const k = hop.t / hop.T;
+      draw({ ...state, y: state.y - 4 * hop.h * k * (1 - k), pose: "air", p: k < 0.5 ? -1 : 1 });
+    } else {
+      draw(state);
+    }
     drawTramp(state.tr);
     requestAnimationFrame(frameTick);
   };
@@ -378,6 +453,6 @@
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { build(); elapsed = 0; hit = null; }, 200);
+    resizeTimer = setTimeout(() => { build(); elapsed = 0; hit = null; hop = null; }, 200);
   });
 })();

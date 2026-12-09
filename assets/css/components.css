@@ -238,6 +238,19 @@
   pointer-events: none;
   opacity: 0.5;  /* faded back so the lines frame the photo without shouting */
 }
+/* The tiny runner who lives on the portrait line (assets/js/runner.js):
+   one SVG over the frame, faded like the lines. */
+.hero-runner {
+  position: absolute;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--color-accent);
+  opacity: 0.5;
+}
+.hero-runner .limb { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
+.hero-runner .hair { stroke-width: 1.8; }
+.hero-runner .solid { fill: currentColor; }
 /* 100vw counts the scrollbar too, so the lines would poke past the page
    edge and add a sideways scroll — clip them at the hero's edges. */
 .hero--profile { overflow-x: clip; }

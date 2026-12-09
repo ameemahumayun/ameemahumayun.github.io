@@ -8,6 +8,9 @@
      get up, brush off -> limp away off the right. Then again.
    Drawn as one SVG over .hero__portrait-frame (styles: .hero-runner in
    components.css), positioned in the frame's own pixel coordinates.
+   Touch her with the cursor and she's knocked flying, lands in a heap,
+   gets up and goes back to where the story was (or, if she was knocked
+   onto a different level, picks the story up from that level).
    Skipped for reduced motion.
    ========================================================================== */
 (function () {
@@ -160,10 +163,11 @@
     const TX = -30;
     const startX = -offL - 15;
     const endX = hero.width - offL + 15;
-    geo = { lineY, TX };
-
     seq = [];
-    const add = (d, f) => seq.push({ d, f });
+    let at = 0;
+    const marks = {};
+    const mark = (name) => { marks[name] = at; };
+    const add = (d, f) => { seq.push({ d, f }); at += d; };
     const lerp = (a, b, k) => a + (b - a) * k;
     // A ballistic hop from (x0,y0) up to apexY and down to (x1,y1).
     const hop = (x0, y0, x1, y1, apexY, poseFn) => {
@@ -186,7 +190,8 @@
     add(0.18, (s) => { s.x = -8; s.y = lineY; s.pose = "tuck"; });
     // back off and think about it
     add(1.1, (s, t, k) => { s.face = -1; s.x = lerp(-8, -46, k); s.pose = "walk"; s.p = s.clock * 11; });
-    add(1.1, (s) => { s.face = 1; s.pose = "scratch"; s.p = s.clock * 18; });
+    mark("left");
+    add(1.1, (s) => { s.x = -46; s.y = lineY; s.face = 1; s.pose = "scratch"; s.p = s.clock * 18; s.tr.scale = 0; });
     // 3. produce a trampoline
     add(0.6, (s, t, k) => {
       s.pose = "pull";
@@ -208,6 +213,7 @@
     add(0.16, (s) => { s.x = 18; s.y = 0; s.pose = "tuck"; });
     // 5. hooray (the trampoline is put away meanwhile)
     const cheerHop = () => hop(18, 0, 18, 0, -9, (s, vy, t) => { s.pose = "cheer"; s.p = s.clock * 20; });
+    mark("top");
     cheerHop();
     cheerHop();
     add(0.9, (s, t, k) => { s.y = 0; s.pose = "cheer"; s.p = s.clock * 16; s.tr.alpha = 1 - k; });
@@ -220,32 +226,140 @@
     add(0.14, (s) => { s.x = W + 14; s.y = lineY; s.pose = "tuck"; });
     add(1.4, (s) => { s.pose = "lie"; s.p = s.clock * 10; });
     add(0.55, (s, t, k) => { s.pose = "getup"; s.p = k; });
-    add(1.1, (s) => { s.pose = "brush"; s.p = s.clock * 16; });
+    mark("right");
+    add(1.1, (s) => { s.x = W + 14; s.y = lineY; s.face = 1; s.pose = "brush"; s.p = s.clock * 16; });
     // 8. limp off to the right, then a pause off-screen before it all repeats
     add((endX - (W + 14)) / 40, (s, t, k) => { s.x = lerp(W + 14, endX, k); s.y = lineY; s.pose = "limp"; s.p = s.clock * 7; });
     add(2, (s) => { s.x = endX + 40; s.pose = "stand"; });
 
-    total = seq.reduce((a, s) => a + s.d, 0);
+    total = at;
+    // Where she picks the story back up after being knocked onto a level
+    // the story isn't on right now.
+    geo = { W, lineY, checkpoints: { left: { x: -46, at: marks.left }, top: { x: 18, at: marks.top }, right: { x: W + 14, at: marks.right } } };
+  };
+
+  // The story's own state at time `time`, played from the start so fields
+  // a segment doesn't set (it inherits them from earlier ones) are right.
+  const storyAt = (time, into) => {
+    let t = time;
+    for (let i = 0; i < seq.length; i++) {
+      if (t < seq[i].d || i === seq.length - 1) {
+        seq[i].f(into, t, Math.min(1, t / seq[i].d));
+        return into;
+      }
+      seq[i].f(into, seq[i].d, 1);
+      t -= seq[i].d;
+    }
+    return into;
   };
 
   const state = { x: 0, y: 0, face: 1, pose: "stand", p: 0, clock: 0, tr: { x: -30, y: 0, scale: 0, alpha: 1, dip: 0 } };
   let elapsed = 0;
   let last = null;
 
+  // ----- getting hit by the cursor ------------------------------------------
+  let mouseX = -1e4;
+  let mouseY = -1e4;
+  document.addEventListener("mousemove", (e) => { mouseX = e.clientX; mouseY = e.clientY; });
+  const HIT_RADIUS = 9;
+  let hit = null;       // null while the story plays
+  let cooldown = 0;
+
+  const startHit = (fr) => {
+    const cx = mouseX - fr.left;
+    const dir = state.x >= cx ? 1 : -1;
+    hit = {
+      phase: "fly", t: 0,
+      vx: dir * (70 + Math.random() * 40), vy: -150 - Math.random() * 60,
+    };
+    state.face = -dir;  // knocked backwards, facing the cursor
+    state.pose = "flail";
+  };
+
+  const stepHit = (dt) => {
+    const h = hit;
+    h.t += dt;
+    const { W, lineY } = geo;
+    if (h.phase === "fly") {
+      const prevY = state.y;
+      h.vy += G * dt;
+      state.x += h.vx * dt;
+      state.y += h.vy * dt;
+      state.pose = "flail";
+      state.p = state.clock * 30;
+      const overPhoto = state.x > -3 && state.x < W + 3;
+      if (overPhoto && h.vy > 0 && prevY <= 0.5 && state.y > 0) {
+        // Came down onto the top of the photo.
+        state.y = 0;
+        h.phase = "land"; h.t = 0;
+      } else if (overPhoto && state.y > 0.5) {
+        // Never inside the photo: bounce off whichever side is nearer.
+        state.x = state.x < W / 2 ? -3 : W + 3;
+        h.vx *= -0.3;
+      } else if (h.vy > 0 && state.y >= lineY) {
+        state.y = lineY;
+        h.phase = "land"; h.t = 0;
+      }
+    } else if (h.phase === "land") {
+      state.pose = "tuck";
+      if (h.t > 0.12) { h.phase = "lie"; h.t = 0; }
+    } else if (h.phase === "lie") {
+      state.pose = "lie"; state.p = state.clock * 10;
+      if (h.t > 0.9) { h.phase = "getup"; h.t = 0; }
+    } else if (h.phase === "getup") {
+      state.pose = "getup"; state.p = Math.min(1, h.t / 0.5);
+      if (h.t > 0.5) {
+        // Head back to the story: same level -> walk to where it is now;
+        // different level -> the checkpoint for the level she's on.
+        const target = storyAt(elapsed, { ...state, tr: { ...state.tr } });
+        const onTopNow = state.y <= 0.5;
+        const storyOnSameLevel = Math.abs(target.y - state.y) < 1 && target.pose !== "air" && target.pose !== "flail";
+        if (storyOnSameLevel) {
+          h.toX = target.x; h.resumeAt = elapsed;
+        } else {
+          const cp = geo.checkpoints[onTopNow ? "top" : state.x < W / 2 ? "left" : "right"];
+          h.toX = cp.x; h.resumeAt = cp.at;
+        }
+        h.phase = "walk"; h.t = 0;
+      }
+    } else if (h.phase === "walk") {
+      const dx = h.toX - state.x;
+      if (Math.abs(dx) < 1) {
+        state.x = h.toX;
+        elapsed = h.resumeAt;
+        hit = null;
+        cooldown = 0.8;
+        return;
+      }
+      state.face = dx > 0 ? 1 : -1;
+      state.x += Math.sign(dx) * Math.min(Math.abs(dx), 45 * dt);
+      state.pose = "walk"; state.p = state.clock * 11;
+    }
+  };
+
   const frameTick = (now) => {
     if (last === null) last = now;
     // Clamp the step so returning to a background tab doesn't skip ahead.
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    elapsed = (elapsed + dt) % total;
     state.clock += dt;
-    let t = elapsed;
-    for (let i = 0; i < seq.length; i++) {
-      if (t < seq[i].d || i === seq.length - 1) {
-        seq[i].f(state, t, Math.min(1, t / seq[i].d));
-        break;
+    if (hit) {
+      stepHit(dt);
+    } else {
+      elapsed = (elapsed + dt) % total;
+      let t = elapsed;
+      for (let i = 0; i < seq.length; i++) {
+        if (t < seq[i].d || i === seq.length - 1) {
+          seq[i].f(state, t, Math.min(1, t / seq[i].d));
+          break;
+        }
+        t -= seq[i].d;
       }
-      t -= seq[i].d;
+      cooldown = Math.max(0, cooldown - dt);
+      if (!cooldown) {
+        const fr = frame.getBoundingClientRect();
+        if (Math.hypot(mouseX - fr.left - state.x, mouseY - fr.top - (state.y - 8)) < HIT_RADIUS) startHit(fr);
+      }
     }
     draw(state);
     drawTramp(state.tr);
@@ -264,6 +378,6 @@
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { build(); elapsed = 0; }, 200);
+    resizeTimer = setTimeout(() => { build(); elapsed = 0; hit = null; }, 200);
   });
 })();

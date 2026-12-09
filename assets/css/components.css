@@ -236,6 +236,7 @@
   transform: translate(-50%, -50%);
   z-index: 0;
   pointer-events: none;
+  opacity: 0.5;  /* faded back so the lines frame the photo without shouting */
 }
 /* 100vw counts the scrollbar too, so the lines would poke past the page
    edge and add a sideways scroll — clip them at the hero's edges. */
@@ -844,8 +845,8 @@ details[open] .accordion__icon::after { opacity: 0; }                          /
 }
 .cursor-spark svg { display: block; width: 100%; height: 100%; }
 .cursor-spark svg path { fill: var(--color-cursor); }
-/* Every 25 pieces of click debris in a visit (main.js): a highlighted
-   note pops up just above the click (left/top set inline), then fades.
+/* A highlighted note (main.js showNote, e.g. when the portrait is filled
+   with debris): pops up at the given spot (left/top set inline), then fades.
    Slightly see-through, so it sits on the page like the highlights do. */
 .debris-milestone {
   position: fixed;

@@ -567,18 +567,11 @@
     return el;
   };
 
-  // ----- milestone note: every 25 pieces of debris in a visit -----------
-  // Each click throws 8 pieces, so the tally skips past round numbers;
-  // the note fires on the click that crosses 25, 50, 75... and shows that
-  // round number. Counted per visit (sessionStorage) so the tally carries
-  // across pages. A small note pops up just above the click that crossed
-  // the mark, holds a few seconds, then fades; a newer one replaces it.
-  const MILESTONE_EVERY = 25;
-  let debrisCount = 0;
-  try { debrisCount = parseInt(sessionStorage.getItem("debrisCount"), 10) || 0; } catch (e) {}
+  // ----- note: a small highlighted message (used when the portrait is
+  // filled up, see checkPortraitFull). Pops up centred above (x, y),
+  // holds a couple of seconds, then fades; a newer one replaces it.
   let milestoneEl = null;
   let milestoneTimer;
-  const showMilestone = (n, x, y) => showNote("\u2726 " + n + " debris", x, y);
   const showNote = (text, x, y) => {
     if (!milestoneEl) {
       milestoneEl = document.createElement("div");
@@ -598,19 +591,11 @@
     clearTimeout(milestoneTimer);
     milestoneTimer = window.setTimeout(() => milestoneEl.classList.remove("is-shown"), 2600);
   };
-  const countDebris = (pieces, x, y) => {
-    const before = debrisCount;
-    debrisCount += pieces;
-    try { sessionStorage.setItem("debrisCount", String(debrisCount)); } catch (e) {}
-    const mark = Math.floor(debrisCount / MILESTONE_EVERY);
-    if (mark > Math.floor(before / MILESTONE_EVERY)) showMilestone(mark * MILESTONE_EVERY, x, y);
-  };
 
   const spawnDebris = (originClientX, originClientY, fromNav) => {
     const originX = originClientX + window.scrollX;
     const originY = originClientY + window.scrollY;
     const angles = [0, 45, 90, 135, 180, 225, 270, 315];
-    countDebris(angles.length, originClientX, originClientY);
     // Burst inside a container (the portrait, a card, a form field)? Then
     // every piece belongs to it and is kept inside its outline for good —
     // without this, pieces shoved by a growing pile could get pushed past
